@@ -27,7 +27,7 @@ class Product(models.Model):
     brand = models.ForeignKey(Brand, on_delete=models.CASCADE, null=True, blank=True, related_name='products')
 
     @property
-    def price(self):
+    def mai_price(self):
         return round(self.main_price / 12, 2)
 
     def __str__(self):
@@ -68,7 +68,6 @@ class ProductComment(models.Model):
 
     def __str__(self):
         return f"{self.user} {self.product.title} ({self.rating})"
-
 
 class Order(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)

@@ -1,3 +1,4 @@
+from django.db import models
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import viewsets, permissions
@@ -18,11 +19,12 @@ from .serializers import (
 
 @extend_schema(
     summary="Category list",
-    description="Barcha categorylarni pagination bilan qaytaradi",
+    description="Returns all categories with pagination",
     tags=["Categories"]
 )
 class CategoryViewSet(viewsets.ModelViewSet):
     queryset = Category.objects.all()
+    serializer_class = CategoryProductSerializer
 
     def get_serializer_class(self):
         if self.action == 'retrieve':
@@ -31,22 +33,35 @@ class CategoryViewSet(viewsets.ModelViewSet):
 
 
 @extend_schema(
-    summary="Mahsulotlar",
+    summary="Products",
     description=(
-            "Mahsulotlar bilan ishlash uchun API.\n\n"
-            "- Mahsulotlar ro‘yxatini olish\n"
-            "- Category bo‘yicha filterlash\n"
-            "- Nomi bo‘yicha qidirish\n"
-            "- Mahsulot detailini ko‘rish\n"
+            "API for working with products.\n\n"
+            "- Get a list of products\n"
+            "- Filter by category\n"
+            "- Search by name\n"
+            "- View product details\n"
     ),
     tags=["Products"]
-
 )
 class ProductViewSet(viewsets.ModelViewSet):
-    queryset = Product.objects.all()
     filter_backends = [SearchFilter, DjangoFilterBackend]
     filterset_fields = ['category']
     search_fields = ['title']
+
+    def get_queryset(self):
+        queryset = Product.objects.select_related(
+            "category",
+            "brand",
+        )
+        if self.action == 'retrieve':
+            queryset.prefetch_related(
+                "details",
+                "images",
+                "comments",
+            ).annotate(
+                avg_rating=models.Avg('comments__rating')
+            )
+        return queryset
 
     def get_serializer_class(self):
         if self.action == 'retrieve':
@@ -83,7 +98,7 @@ class ProductCommentViewSet(viewsets.ModelViewSet):
     tags=["Brands"]
 )
 class BrandViewSet(viewsets.ModelViewSet):
-    queryset = Brand.objects.all()
+    queryset = Brand.objects.select_related("name", "logo")
     serializer_class = BrandSerializer
 
     @action(detail=True, methods=['get'])
@@ -94,7 +109,7 @@ class BrandViewSet(viewsets.ModelViewSet):
     )
     def products(self, request, pk=None):
         brand = self.get_object()
-        products = brand.products.all()
+        products = brand.products.select_related()
         serializer = ProductSerializer(products, many=True)
         return Response(serializer.data)
 
@@ -168,3 +183,4 @@ class CartViewSet(viewsets.ViewSet):
             return Response(CartItemSerializer(item).data)
         except CartItem.DoesNotExist:
             return Response({'detail': 'Item not found'}, status=404)
+

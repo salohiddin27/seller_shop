@@ -1,8 +1,7 @@
 from rest_framework import serializers
 
 from .models import (Category, Product, ProductDescription,
-                     ProductImage, ProductComment, Brand,
-                     Order, CartItem, Cart)
+                     ProductImage, ProductComment, Brand, Cart, CartItem, Order)
 
 
 class CategoryProductSerializer(serializers.ModelSerializer):
@@ -40,7 +39,7 @@ class ProductImageSerializer(serializers.ModelSerializer):
 
 
 class ProductCommentSerializer(serializers.ModelSerializer):
-    user = serializers.StringRelatedField(read_only=True)
+    # user = UserShortDetailSerializer(read_only=True)
     product = serializers.PrimaryKeyRelatedField(queryset=Product.objects.all())
 
     class Meta:
@@ -87,10 +86,10 @@ class ProductDetailSerializer(serializers.ModelSerializer):
                   'avg_rating', 'brand']
 
     def get_avg_rating(self, obj):
-        comments = obj.comments.all()
-        if not comments.exists():
-            return None
-        return round(sum([c.rating for c in comments if c.rating is not None]) / comments.count())
+        ratings = [comment.rating for comment in obj.comments.all()]
+        if ratings:
+            return round(sum(ratings) / len(ratings), 2)
+        return None
 
 
 class ProductSerializer(serializers.ModelSerializer):
@@ -100,8 +99,6 @@ class ProductSerializer(serializers.ModelSerializer):
         model = Product
         fields = ['id', 'title', 'price']
 
-
-################################################################
 
 class CartItemSerializer(serializers.ModelSerializer):
     product = ProductSerializer(read_only=True)
